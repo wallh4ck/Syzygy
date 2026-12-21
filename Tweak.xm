@@ -200,7 +200,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.0 · up %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.1 · up %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -249,7 +249,7 @@ static void SyzygyUpdateOverlay(void) {
 
 	gSyzygyInstallDate = [NSDate date];
 	gSyzygyOverlayWindow = [[SyzygyOverlayWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-	NSLog(@"[Syzygy] installed version 0.1.0; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
+	NSLog(@"[Syzygy] installed version 0.1.1; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
 }
 
 %hook SpringBoard
