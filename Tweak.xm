@@ -7,7 +7,9 @@ static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 
 static BOOL gSyzygyEnabled = YES;
 static BOOL gSyzygyDebugOutline = YES;
-static CGFloat gSyzygyNotchBottom = 30.0;
+static CGFloat gSyzygyNotchBottom = 26.0;
+static CGFloat gSyzygyIslandWidth = 232.0;
+static CGFloat gSyzygyIslandHeight = 78.0;
 static NSDate *gSyzygyInstallDate;
 
 @interface SyzygyOverlayWindow : UIWindow <CAAnimationDelegate>
@@ -38,11 +40,11 @@ static NSDate *gSyzygyInstallDate;
 	contentView.backgroundColor = UIColor.clearColor;
 	contentView.opaque = NO;
 
-	_pillView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 170.0, 32.0)];
+	_pillView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 170.0, 6.0)];
 	_pillView.backgroundColor = UIColor.blackColor;
 	_pillView.clipsToBounds = YES;
 	_pillView.layer.anchorPoint = CGPointMake(0.5, 0.0);
-	_pillView.layer.cornerRadius = 16.0;
+	_pillView.layer.cornerRadius = 14.0;
 	_pillView.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 	[contentView addSubview:_pillView];
 
@@ -85,10 +87,10 @@ static NSDate *gSyzygyInstallDate;
 - (void)layoutSubviews {
 	[super layoutSubviews];
 
-	CGSize pillSize = self.isExpanded ? CGSizeMake(240.0, 60.0) : CGSizeMake(170.0, 32.0);
+	CGSize pillSize = self.isExpanded ? CGSizeMake(gSyzygyIslandWidth, gSyzygyIslandHeight) : CGSizeMake(170.0, 6.0);
 	self.pillView.bounds = (CGRect){CGPointZero, pillSize};
 	self.pillView.center = CGPointMake(CGRectGetMidX(self.bounds), gSyzygyNotchBottom - 8.0);
-	self.pillView.layer.cornerRadius = pillSize.height / 2.0;
+	self.pillView.layer.cornerRadius = 14.0;
 	self.statusLabel.frame = CGRectInset(self.pillView.bounds, 10.0, 0.0);
 
 	UIView *contentView = self.rootViewController.view;
@@ -203,7 +205,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.3 · up %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.4 · up %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -231,8 +233,8 @@ static BOOL SyzygyBooleanPreference(CFStringRef key, BOOL defaultValue) {
 	return result;
 }
 
-static CGFloat SyzygyNotchBottomPreference(CGFloat defaultValue) {
-	CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("NotchBottom"), kSyzygyPreferencesDomain);
+static CGFloat SyzygyCGFloatPreference(CFStringRef key, CGFloat defaultValue, CGFloat minimum, CGFloat maximum) {
+	CFPropertyListRef value = CFPreferencesCopyAppValue(key, kSyzygyPreferencesDomain);
 	if (!value) {
 		return defaultValue;
 	}
@@ -242,15 +244,19 @@ static CGFloat SyzygyNotchBottomPreference(CGFloat defaultValue) {
 		CFNumberGetValue((CFNumberRef)value, kCFNumberDoubleType, &result);
 	}
 	CFRelease(value);
-	return MIN(38.0, MAX(24.0, result));
+	return MIN(maximum, MAX(minimum, result));
 }
 
 static void SyzygyReloadPreferences(void) {
 	CFPreferencesAppSynchronize(kSyzygyPreferencesDomain);
 	gSyzygyEnabled = SyzygyBooleanPreference(CFSTR("Enabled"), YES);
 	gSyzygyDebugOutline = SyzygyBooleanPreference(CFSTR("DebugOutline"), YES);
-	gSyzygyNotchBottom = SyzygyNotchBottomPreference(30.0);
+	gSyzygyNotchBottom = SyzygyCGFloatPreference(CFSTR("NotchBottom"), 26.0, 12.0, 38.0);
+	gSyzygyIslandWidth = SyzygyCGFloatPreference(CFSTR("IslandWidth"), 232.0, 180.0, 280.0);
+	gSyzygyIslandHeight = SyzygyCGFloatPreference(CFSTR("IslandHeight"), 78.0, 40.0, 100.0);
 	[gSyzygyOverlayWindow applyPreferences];
+	[gSyzygyOverlayWindow setNeedsLayout];
+	[gSyzygyOverlayWindow layoutIfNeeded];
 }
 
 static void SyzygyUpdateOverlay(void) {
@@ -283,7 +289,7 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.1.3; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
+	NSLog(@"[Syzygy] installed version 0.1.4; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
 }
 
 @interface SyzygyRuntime : NSObject
