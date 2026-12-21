@@ -38,6 +38,28 @@
 			<key>PostNotification</key>
 			<string>com.astro.syzygy/ReloadPrefs</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>30</real>
+			<key>defaults</key>
+			<string>com.astro.syzygy</string>
+			<key>key</key>
+			<string>NotchBottom</string>
+			<key>label</key>
+			<string>Notch bottom (pt)</string>
+			<key>min</key>
+			<real>24</real>
+			<key>max</key>
+			<real>38</real>
+			<key>step</key>
+			<real>0.5</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.astro.syzygy/ReloadPrefs</string>
+		</dict>
 	</array>
 	<key>title</key>
 	<string>Syzygy</string>
