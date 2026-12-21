@@ -7,7 +7,6 @@ static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 
 static BOOL gSyzygyEnabled = YES;
 static BOOL gSyzygyDebugOutline = YES;
-static BOOL gSyzygyDidFinishLaunching = NO;
 static NSDate *gSyzygyInstallDate;
 
 @interface SyzygyOverlayWindow : UIWindow <CAAnimationDelegate>
@@ -200,7 +199,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.1 · up %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.2 · up %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -243,30 +242,57 @@ static void SyzygyUpdateOverlay(void) {
 		return;
 	}
 
-	if (!gSyzygyDidFinishLaunching || gSyzygyOverlayWindow) {
+	if (gSyzygyOverlayWindow) {
 		return;
 	}
 
 	gSyzygyInstallDate = [NSDate date];
 	gSyzygyOverlayWindow = [[SyzygyOverlayWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-	NSLog(@"[Syzygy] installed version 0.1.1; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
+	if (@available(iOS 13.0, *)) {
+		UIWindowScene *fallbackScene = nil;
+		for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+			if (![scene isKindOfClass:UIWindowScene.class] ||
+				scene.activationState == UISceneActivationStateUnattached) {
+				continue;
+			}
+			UIWindowScene *windowScene = (UIWindowScene *)scene;
+			fallbackScene = fallbackScene ?: windowScene;
+			if (scene.activationState == UISceneActivationStateForegroundActive) {
+				fallbackScene = windowScene;
+				break;
+			}
+		}
+		gSyzygyOverlayWindow.windowScene = fallbackScene;
+	}
+	NSLog(@"[Syzygy] installed version 0.1.2; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
 }
 
-%hook SpringBoard
+@interface SyzygyRuntime : NSObject
++ (void)bootstrap;
+@end
 
-- (void)applicationDidFinishLaunching:(UIApplication *)application {
-	%orig;
-	gSyzygyDidFinishLaunching = YES;
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-		SyzygyReloadPreferences();
-		SyzygyUpdateOverlay();
+@implementation SyzygyRuntime
+
++ (void)bootstrap {
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		[NSNotificationCenter.defaultCenter addObserver:self
+						   selector:@selector(syzygy_launched:)
+							   name:UIApplicationDidFinishLaunchingNotification
+							 object:nil];
 	});
 }
 
-%end
++ (void)syzygy_launched:(NSNotification *)notification {
+	SyzygyReloadPreferences();
+	SyzygyUpdateOverlay();
+}
+
+@end
 
 %ctor {
 	@autoreleasepool {
+		[SyzygyRuntime bootstrap];
 		static int reloadNotificationToken;
 		notify_register_dispatch(kSyzygyReloadNotification, &reloadNotificationToken, dispatch_get_main_queue(), ^(int token) {
 			SyzygyReloadPreferences();
