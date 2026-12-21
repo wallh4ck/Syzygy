@@ -1,0 +1,9 @@
+Package: com.astro.syzygy
+Name: Syzygy (Debug)
+Version: 0.1.0+debug
+Architecture: iphoneos-arm64
+Description: Open-source Dynamic Island for notched iPhones.
+Maintainer: wallh4ck
+Author: wallh4ck
+Section: Tweaks
+Depends: mobilesubstrate
