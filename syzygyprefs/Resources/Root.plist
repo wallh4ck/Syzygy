@@ -42,7 +42,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>26</real>
+			<real>8</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -64,7 +64,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>200</real>
+			<real>209</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -86,7 +86,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>100</real>
+			<real>160</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>

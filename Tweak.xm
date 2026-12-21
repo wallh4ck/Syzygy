@@ -7,13 +7,14 @@ static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 
 static BOOL gSyzygyEnabled = YES;
 static BOOL gSyzygyDebugOutline = YES;
-static CGFloat gSyzygyNotchBottom = 26.0;
-static CGFloat gSyzygyIslandWidth = 200.0;
-static CGFloat gSyzygyIslandHeight = 100.0;
+static CGFloat gSyzygyNotchBottom = 8.0;
+static CGFloat gSyzygyIslandWidth = 209.0;
+static CGFloat gSyzygyIslandHeight = 160.0;
 static NSDate *gSyzygyInstallDate;
 
 @interface SyzygyOverlayWindow : UIWindow
 @property (nonatomic, strong) UIView *pillView;
+@property (nonatomic, strong) UIView *notchTapView;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) CAShapeLayer *debugOutline;
 @property (nonatomic, strong) NSTimer *uptimeTimer;
@@ -47,6 +48,12 @@ static NSDate *gSyzygyInstallDate;
 	_pillView.layer.cornerRadius = 14.0;
 	_pillView.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 	[contentView addSubview:_pillView];
+
+	_notchTapView = [[UIView alloc] initWithFrame:CGRectZero];
+	_notchTapView.backgroundColor = UIColor.clearColor;
+	[contentView addSubview:_notchTapView];
+	UITapGestureRecognizer *notchTapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+	[_notchTapView addGestureRecognizer:notchTapGesture];
 
 	_statusLabel = [[UILabel alloc] initWithFrame:CGRectZero];
 	_statusLabel.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightRegular];
@@ -92,6 +99,10 @@ static NSDate *gSyzygyInstallDate;
 	self.pillView.layer.cornerRadius = 14.0;
 	self.statusLabel.frame = CGRectInset(self.pillView.bounds, 10.0, 0.0);
 
+	CGFloat notchTapWidth = gSyzygyIslandWidth + 24.0;
+	self.notchTapView.frame = CGRectMake((CGRectGetWidth(self.bounds) - notchTapWidth) / 2.0, 0.0, notchTapWidth, gSyzygyNotchBottom + 16.0);
+	self.notchTapView.hidden = self.isExpanded;
+
 	UIView *contentView = self.rootViewController.view;
 	self.debugOutline.frame = contentView.bounds;
 	CGRect safeAreaRect = UIEdgeInsetsInsetRect(contentView.bounds, self.safeAreaInsets);
@@ -109,7 +120,18 @@ static NSDate *gSyzygyInstallDate;
 	}
 
 	CGPoint pillPoint = [self.pillView convertPoint:point fromView:self];
-	return [self.pillView pointInside:pillPoint withEvent:event] ? self.pillView : nil;
+	if ([self.pillView pointInside:pillPoint withEvent:event]) {
+		return self.pillView;
+	}
+
+	if (!self.notchTapView.hidden) {
+		CGPoint notchPoint = [self.notchTapView convertPoint:point fromView:self];
+		if ([self.notchTapView pointInside:notchPoint withEvent:event]) {
+			return self.notchTapView;
+		}
+	}
+
+	return nil;
 }
 
 - (void)applyPreferences {
@@ -180,7 +202,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.5 · up %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.6 · up %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -226,9 +248,9 @@ static void SyzygyReloadPreferences(void) {
 	CFPreferencesAppSynchronize(kSyzygyPreferencesDomain);
 	gSyzygyEnabled = SyzygyBooleanPreference(CFSTR("Enabled"), YES);
 	gSyzygyDebugOutline = SyzygyBooleanPreference(CFSTR("DebugOutline"), YES);
-	gSyzygyNotchBottom = SyzygyCGFloatPreference(CFSTR("NotchBottom"), 26.0, 0.0, 38.0);
-	gSyzygyIslandWidth = SyzygyCGFloatPreference(CFSTR("IslandWidth"), 200.0, 180.0, 280.0);
-	gSyzygyIslandHeight = SyzygyCGFloatPreference(CFSTR("IslandHeight"), 100.0, 40.0, 160.0);
+	gSyzygyNotchBottom = SyzygyCGFloatPreference(CFSTR("NotchBottom"), 8.0, 0.0, 38.0);
+	gSyzygyIslandWidth = SyzygyCGFloatPreference(CFSTR("IslandWidth"), 209.0, 180.0, 280.0);
+	gSyzygyIslandHeight = SyzygyCGFloatPreference(CFSTR("IslandHeight"), 160.0, 40.0, 160.0);
 	[gSyzygyOverlayWindow applyPreferences];
 	[gSyzygyOverlayWindow setNeedsLayout];
 	[gSyzygyOverlayWindow layoutIfNeeded];
@@ -264,7 +286,7 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.1.5; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
+	NSLog(@"[Syzygy] installed version 0.1.6; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
 }
 
 @interface SyzygyRuntime : NSObject
