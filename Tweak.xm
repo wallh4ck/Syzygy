@@ -8,11 +8,11 @@ static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 static BOOL gSyzygyEnabled = YES;
 static BOOL gSyzygyDebugOutline = YES;
 static CGFloat gSyzygyNotchBottom = 26.0;
-static CGFloat gSyzygyIslandWidth = 232.0;
-static CGFloat gSyzygyIslandHeight = 78.0;
+static CGFloat gSyzygyIslandWidth = 200.0;
+static CGFloat gSyzygyIslandHeight = 100.0;
 static NSDate *gSyzygyInstallDate;
 
-@interface SyzygyOverlayWindow : UIWindow <CAAnimationDelegate>
+@interface SyzygyOverlayWindow : UIWindow
 @property (nonatomic, strong) UIView *pillView;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) CAShapeLayer *debugOutline;
@@ -72,7 +72,6 @@ static NSDate *gSyzygyInstallDate;
 	[contentView.layer addSublayer:_debugOutline];
 
 	[self applyPreferences];
-	[self startBreathing];
 	[self setNeedsLayout];
 	[self layoutIfNeeded];
 	self.hidden = NO;
@@ -118,21 +117,6 @@ static NSDate *gSyzygyInstallDate;
 	[self setNeedsLayout];
 }
 
-- (void)startBreathing {
-	if ([self.pillView.layer animationForKey:@"SyzygyBreathing"] || [self.pillView.layer animationForKey:@"SyzygyHeartbeat"]) {
-		return;
-	}
-
-	CABasicAnimation *breathing = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
-	breathing.fromValue = @1.0;
-	breathing.toValue = @1.035;
-	breathing.duration = 2.4;
-	breathing.autoreverses = YES;
-	breathing.repeatCount = HUGE_VALF;
-	breathing.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-	[self.pillView.layer addAnimation:breathing forKey:@"SyzygyBreathing"];
-}
-
 - (void)handleTap:(UITapGestureRecognizer *)gesture {
 	if (gesture.state != UIGestureRecognizerStateEnded) {
 		return;
@@ -174,7 +158,6 @@ static NSDate *gSyzygyInstallDate;
 	[feedbackGenerator prepare];
 	[feedbackGenerator impactOccurred];
 
-	[self.pillView.layer removeAnimationForKey:@"SyzygyBreathing"];
 	[self.pillView.layer removeAnimationForKey:@"SyzygyHeartbeat"];
 
 	CABasicAnimation *heartbeat = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
@@ -184,15 +167,7 @@ static NSDate *gSyzygyInstallDate;
 	heartbeat.autoreverses = YES;
 	heartbeat.repeatCount = 2.0;
 	heartbeat.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-	heartbeat.delegate = self;
-	[heartbeat setValue:@YES forKey:@"SyzygyHeartbeat"];
 	[self.pillView.layer addAnimation:heartbeat forKey:@"SyzygyHeartbeat"];
-}
-
-- (void)animationDidStop:(CAAnimation *)animation finished:(BOOL)finished {
-	if (finished && [[animation valueForKey:@"SyzygyHeartbeat"] boolValue]) {
-		[self startBreathing];
-	}
 }
 
 - (void)startUptimeTimer {
@@ -205,7 +180,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.4 · up %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.5 · up %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -251,9 +226,9 @@ static void SyzygyReloadPreferences(void) {
 	CFPreferencesAppSynchronize(kSyzygyPreferencesDomain);
 	gSyzygyEnabled = SyzygyBooleanPreference(CFSTR("Enabled"), YES);
 	gSyzygyDebugOutline = SyzygyBooleanPreference(CFSTR("DebugOutline"), YES);
-	gSyzygyNotchBottom = SyzygyCGFloatPreference(CFSTR("NotchBottom"), 26.0, 12.0, 38.0);
-	gSyzygyIslandWidth = SyzygyCGFloatPreference(CFSTR("IslandWidth"), 232.0, 180.0, 280.0);
-	gSyzygyIslandHeight = SyzygyCGFloatPreference(CFSTR("IslandHeight"), 78.0, 40.0, 100.0);
+	gSyzygyNotchBottom = SyzygyCGFloatPreference(CFSTR("NotchBottom"), 26.0, 0.0, 38.0);
+	gSyzygyIslandWidth = SyzygyCGFloatPreference(CFSTR("IslandWidth"), 200.0, 180.0, 280.0);
+	gSyzygyIslandHeight = SyzygyCGFloatPreference(CFSTR("IslandHeight"), 100.0, 40.0, 160.0);
 	[gSyzygyOverlayWindow applyPreferences];
 	[gSyzygyOverlayWindow setNeedsLayout];
 	[gSyzygyOverlayWindow layoutIfNeeded];
@@ -289,7 +264,7 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.1.4; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
+	NSLog(@"[Syzygy] installed version 0.1.5; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
 }
 
 @interface SyzygyRuntime : NSObject

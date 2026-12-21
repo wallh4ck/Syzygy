@@ -50,7 +50,7 @@
 			<key>label</key>
 			<string>Notch bottom (pt)</string>
 			<key>min</key>
-			<real>12</real>
+			<real>0</real>
 			<key>max</key>
 			<real>38</real>
 			<key>step</key>
@@ -64,7 +64,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>232</real>
+			<real>200</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -86,7 +86,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>78</real>
+			<real>100</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -96,9 +96,9 @@
 			<key>min</key>
 			<real>40</real>
 			<key>max</key>
-			<real>100</real>
+			<real>160</real>
 			<key>step</key>
-			<real>0.5</real>
+			<real>2</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
