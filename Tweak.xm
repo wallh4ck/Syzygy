@@ -78,6 +78,7 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 @property (nonatomic, assign) BOOL manuallyDismissed;
 @property (nonatomic, assign) SyzygyState state;
 - (void)updateNowPlayingInfo:(NSDictionary *)info playing:(BOOL)playing;
+- (void)setState:(SyzygyState)state animated:(BOOL)animated;
 - (void)dismissManually;
 - (void)invalidate;
 @end
@@ -593,7 +594,7 @@ static BOOL gSyzygyTouchMoved;
 %hook UIWindow
 
 - (void)sendEvent:(UIEvent *)event {
-	if (!gSyzygyOverlayWindow || gSyzygyOverlayWindow.state == SyzygyStateCollapsed || gSyzygyOverlayWindow.isPlaying) {
+	if (!gSyzygyOverlayWindow || gSyzygyOverlayWindow.state == SyzygyStateCollapsed) {
 		%orig;
 		return;
 	}
@@ -643,7 +644,11 @@ static BOOL gSyzygyTouchMoved;
 
 	CGRect pillFrame = [gSyzygyOverlayWindow.pillView convertRect:gSyzygyOverlayWindow.pillView.bounds toView:gSyzygyOverlayWindow];
 	if (!CGRectContainsPoint(CGRectInset(pillFrame, -8.0, -8.0), point)) {
-		[gSyzygyOverlayWindow dismissManually];
+		if (gSyzygyOverlayWindow.state == SyzygyStateMediaPlayer) {
+			[gSyzygyOverlayWindow setState:SyzygyStateMediaPeek animated:YES];
+		} else if (gSyzygyOverlayWindow.state == SyzygyStateExpanded && !gSyzygyOverlayWindow.isPlaying) {
+			[gSyzygyOverlayWindow dismissManually];
+		}
 	}
 }
 
