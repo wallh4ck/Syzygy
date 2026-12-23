@@ -7,9 +7,9 @@ static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 
 static BOOL gSyzygyEnabled = YES;
 static CGFloat const kSyzygyIslandWidth = 209.0;
-static CGFloat gSyzygyCollapsedHeight = 30.0;
-static CGFloat gSyzygyExpandedHeight = 70.0;
-static CGFloat gSyzygyCornerRadius = 22.0;
+static CGFloat const kCollapsedHeight = 30.0;
+static CGFloat const kExpandedHeight = 70.0;
+static CGFloat const kCornerRadius = 22.0;
 static NSDate *gSyzygyInstallDate;
 
 @interface SyzygyOverlayWindow : UIWindow
@@ -40,11 +40,11 @@ static NSDate *gSyzygyInstallDate;
 	contentView.backgroundColor = UIColor.clearColor;
 	contentView.opaque = NO;
 
-	_pillView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, kSyzygyIslandWidth, gSyzygyCollapsedHeight)];
+	_pillView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, kSyzygyIslandWidth, kCollapsedHeight)];
 	_pillView.backgroundColor = UIColor.blackColor;
 	_pillView.clipsToBounds = YES;
 	_pillView.layer.anchorPoint = CGPointMake(0.5, 0.0);
-	_pillView.layer.cornerRadius = gSyzygyCornerRadius;
+	_pillView.layer.cornerRadius = kCornerRadius;
 	_pillView.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 	[contentView addSubview:_pillView];
 
@@ -96,12 +96,12 @@ static NSDate *gSyzygyInstallDate;
 - (void)layoutSubviews {
 	[super layoutSubviews];
 
-	CGSize pillSize = CGSizeMake(kSyzygyIslandWidth, self.isExpanded ? gSyzygyExpandedHeight : gSyzygyCollapsedHeight);
+	CGSize pillSize = CGSizeMake(kSyzygyIslandWidth, self.isExpanded ? kExpandedHeight : kCollapsedHeight);
 	self.pillView.bounds = (CGRect){CGPointZero, pillSize};
 	self.pillView.center = CGPointMake(CGRectGetMidX(self.bounds), 0.0);
-	self.pillView.layer.cornerRadius = gSyzygyCornerRadius;
+	self.pillView.layer.cornerRadius = kCornerRadius;
 	[self.watermarkLabel sizeToFit];
-	self.watermarkLabel.center = CGPointMake(CGRectGetMidX(self.pillView.bounds), gSyzygyCollapsedHeight / 2.0);
+	self.watermarkLabel.center = CGPointMake(CGRectGetMidX(self.pillView.bounds), kCollapsedHeight / 2.0);
 	self.statusLabel.frame = CGRectInset(self.pillView.bounds, 10.0, 0.0);
 }
 
@@ -123,11 +123,13 @@ static NSDate *gSyzygyInstallDate;
 		return;
 	}
 
-	self.expanded = !self.isExpanded;
-	[self updateExpandedState];
 	if (self.isExpanded) {
-		[self startCollapseTimer];
+		return;
 	}
+
+	self.expanded = YES;
+	[self updateExpandedState];
+	[self startCollapseTimer];
 }
 
 - (void)updateExpandedState {
@@ -208,7 +210,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.9 · island alive %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.10 · island alive %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -238,26 +240,9 @@ static BOOL SyzygyBooleanPreference(CFStringRef key, BOOL defaultValue) {
 	return result;
 }
 
-static CGFloat SyzygyCGFloatPreference(CFStringRef key, CGFloat defaultValue, CGFloat minimum, CGFloat maximum) {
-	CFPropertyListRef value = CFPreferencesCopyAppValue(key, kSyzygyPreferencesDomain);
-	if (!value) {
-		return defaultValue;
-	}
-
-	double result = defaultValue;
-	if (CFGetTypeID(value) == CFNumberGetTypeID()) {
-		CFNumberGetValue((CFNumberRef)value, kCFNumberDoubleType, &result);
-	}
-	CFRelease(value);
-	return MIN(maximum, MAX(minimum, result));
-}
-
 static void SyzygyReloadPreferences(void) {
 	CFPreferencesAppSynchronize(kSyzygyPreferencesDomain);
 	gSyzygyEnabled = SyzygyBooleanPreference(CFSTR("Enabled"), YES);
-	gSyzygyCollapsedHeight = SyzygyCGFloatPreference(CFSTR("CollapsedHeight"), 30.0, 0.0, 80.0);
-	gSyzygyExpandedHeight = SyzygyCGFloatPreference(CFSTR("ExpandedHeight"), 70.0, 60.0, 220.0);
-	gSyzygyCornerRadius = SyzygyCGFloatPreference(CFSTR("CornerRadius"), 22.0, 0.0, 30.0);
 	[gSyzygyOverlayWindow setNeedsLayout];
 	[gSyzygyOverlayWindow layoutIfNeeded];
 }
@@ -292,7 +277,7 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.1.9");
+	NSLog(@"[Syzygy] installed version 0.1.10");
 }
 
 @interface SyzygyRuntime : NSObject
@@ -317,6 +302,69 @@ static void SyzygyUpdateOverlay(void) {
 }
 
 @end
+
+static __unsafe_unretained UITouch *gSyzygyTrackedTouch;
+static CGPoint gSyzygyTouchStartPoint;
+static BOOL gSyzygyTouchMoved;
+
+%hook UIWindow
+
+- (void)sendEvent:(UIEvent *)event {
+	if (!gSyzygyOverlayWindow.isExpanded) {
+		%orig;
+		return;
+	}
+
+	%orig;
+
+	NSSet *touches = event.allTouches;
+	if (touches.count != 1) {
+		if (touches.count > 1) {
+			gSyzygyTrackedTouch = nil;
+		}
+		return;
+	}
+
+	UITouch *touch = touches.anyObject;
+	CGPoint point = [touch locationInView:gSyzygyOverlayWindow];
+	if (touch.phase == UITouchPhaseBegan) {
+		gSyzygyTrackedTouch = touch;
+		gSyzygyTouchStartPoint = point;
+		gSyzygyTouchMoved = NO;
+		return;
+	}
+
+	if (touch != gSyzygyTrackedTouch) {
+		return;
+	}
+
+	CGFloat dx = point.x - gSyzygyTouchStartPoint.x;
+	CGFloat dy = point.y - gSyzygyTouchStartPoint.y;
+	if (dx * dx + dy * dy > 100.0) {
+		gSyzygyTouchMoved = YES;
+	}
+
+	if (touch.phase == UITouchPhaseCancelled) {
+		gSyzygyTrackedTouch = nil;
+		return;
+	}
+	if (touch.phase != UITouchPhaseEnded) {
+		return;
+	}
+
+	BOOL isSingleTap = touch.tapCount == 1 && !gSyzygyTouchMoved;
+	gSyzygyTrackedTouch = nil;
+	if (!isSingleTap) {
+		return;
+	}
+
+	CGRect pillFrame = [gSyzygyOverlayWindow.pillView convertRect:gSyzygyOverlayWindow.pillView.bounds toView:gSyzygyOverlayWindow];
+	if (!CGRectContainsPoint(CGRectInset(pillFrame, -8.0, -8.0), point)) {
+		[gSyzygyOverlayWindow collapseAfterTimeout];
+	}
+}
+
+%end
 
 %ctor {
 	@autoreleasepool {
