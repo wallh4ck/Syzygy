@@ -26,57 +26,21 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.astro.syzygy</string>
-			<key>key</key>
-			<string>DebugOutline</string>
-			<key>label</key>
-			<string>Debug Outline</string>
-			<key>PostNotification</key>
-			<string>com.astro.syzygy/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>8</real>
+			<real>45</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
-			<string>NotchBottom</string>
+			<string>CollapsedHeight</string>
 			<key>label</key>
-			<string>Notch bottom (pt)</string>
+			<string>debug | Collapsed Height</string>
 			<key>min</key>
 			<real>0</real>
 			<key>max</key>
-			<real>38</real>
+			<real>80</real>
 			<key>step</key>
-			<real>0.5</real>
-			<key>showValue</key>
-			<true/>
-			<key>PostNotification</key>
-			<string>com.astro.syzygy/ReloadPrefs</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>209</real>
-			<key>defaults</key>
-			<string>com.astro.syzygy</string>
-			<key>key</key>
-			<string>IslandWidth</string>
-			<key>label</key>
-			<string>Island width (pt)</string>
-			<key>min</key>
-			<real>180</real>
-			<key>max</key>
-			<real>280</real>
-			<key>step</key>
-			<real>0.5</real>
+			<real>1</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
@@ -90,13 +54,13 @@
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
-			<string>IslandHeight</string>
+			<string>ExpandedHeight</string>
 			<key>label</key>
-			<string>Island height (pt)</string>
+			<string>debug | Expanded Height</string>
 			<key>min</key>
-			<real>40</real>
+			<real>60</real>
 			<key>max</key>
-			<real>160</real>
+			<real>220</real>
 			<key>step</key>
 			<real>2</real>
 			<key>showValue</key>

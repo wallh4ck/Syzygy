@@ -6,20 +6,17 @@ static CFStringRef const kSyzygyPreferencesDomain = CFSTR("com.astro.syzygy");
 static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 
 static BOOL gSyzygyEnabled = YES;
-static BOOL gSyzygyDebugOutline = YES;
-static CGFloat gSyzygyNotchBottom = 8.0;
-static CGFloat gSyzygyIslandWidth = 209.0;
-static CGFloat gSyzygyIslandHeight = 160.0;
+static CGFloat const kSyzygyIslandWidth = 209.0;
+static CGFloat gSyzygyCollapsedHeight = 45.0;
+static CGFloat gSyzygyExpandedHeight = 160.0;
 static NSDate *gSyzygyInstallDate;
 
 @interface SyzygyOverlayWindow : UIWindow
 @property (nonatomic, strong) UIView *pillView;
-@property (nonatomic, strong) UIView *notchTapView;
 @property (nonatomic, strong) UILabel *statusLabel;
-@property (nonatomic, strong) CAShapeLayer *debugOutline;
 @property (nonatomic, strong) NSTimer *uptimeTimer;
+@property (nonatomic, strong) NSTimer *collapseTimer;
 @property (nonatomic, assign, getter=isExpanded) BOOL expanded;
-- (void)applyPreferences;
 - (void)invalidate;
 @end
 
@@ -41,19 +38,13 @@ static NSDate *gSyzygyInstallDate;
 	contentView.backgroundColor = UIColor.clearColor;
 	contentView.opaque = NO;
 
-	_pillView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 170.0, 6.0)];
+	_pillView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, kSyzygyIslandWidth, gSyzygyCollapsedHeight)];
 	_pillView.backgroundColor = UIColor.blackColor;
 	_pillView.clipsToBounds = YES;
 	_pillView.layer.anchorPoint = CGPointMake(0.5, 0.0);
-	_pillView.layer.cornerRadius = 14.0;
+	_pillView.layer.cornerRadius = 12.0;
 	_pillView.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 	[contentView addSubview:_pillView];
-
-	_notchTapView = [[UIView alloc] initWithFrame:CGRectZero];
-	_notchTapView.backgroundColor = UIColor.clearColor;
-	[contentView addSubview:_notchTapView];
-	UITapGestureRecognizer *notchTapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
-	[_notchTapView addGestureRecognizer:notchTapGesture];
 
 	_statusLabel = [[UILabel alloc] initWithFrame:CGRectZero];
 	_statusLabel.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightRegular];
@@ -71,14 +62,6 @@ static NSDate *gSyzygyInstallDate;
 	[_pillView addGestureRecognizer:longPressGesture];
 	[tapGesture requireGestureRecognizerToFail:longPressGesture];
 
-	_debugOutline = [CAShapeLayer layer];
-	_debugOutline.fillColor = UIColor.clearColor.CGColor;
-	_debugOutline.strokeColor = [UIColor colorWithRed:0x79 / 255.0 green:0xc0 / 255.0 blue:0xff / 255.0 alpha:1.0].CGColor;
-	_debugOutline.lineWidth = 1.0;
-	_debugOutline.lineDashPattern = @[@6, @4];
-	[contentView.layer addSublayer:_debugOutline];
-
-	[self applyPreferences];
 	[self setNeedsLayout];
 	[self layoutIfNeeded];
 	self.hidden = NO;
@@ -88,30 +71,17 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)dealloc {
 	[_uptimeTimer invalidate];
+	[_collapseTimer invalidate];
 }
 
 - (void)layoutSubviews {
 	[super layoutSubviews];
 
-	CGSize pillSize = self.isExpanded ? CGSizeMake(gSyzygyIslandWidth, gSyzygyIslandHeight) : CGSizeMake(170.0, 6.0);
+	CGSize pillSize = CGSizeMake(kSyzygyIslandWidth, self.isExpanded ? gSyzygyExpandedHeight : gSyzygyCollapsedHeight);
 	self.pillView.bounds = (CGRect){CGPointZero, pillSize};
-	self.pillView.center = CGPointMake(CGRectGetMidX(self.bounds), gSyzygyNotchBottom - 8.0);
-	self.pillView.layer.cornerRadius = 14.0;
+	self.pillView.center = CGPointMake(CGRectGetMidX(self.bounds), 0.0);
+	self.pillView.layer.cornerRadius = 12.0;
 	self.statusLabel.frame = CGRectInset(self.pillView.bounds, 10.0, 0.0);
-
-	CGFloat notchTapWidth = gSyzygyIslandWidth + 24.0;
-	self.notchTapView.frame = CGRectMake((CGRectGetWidth(self.bounds) - notchTapWidth) / 2.0, 0.0, notchTapWidth, gSyzygyNotchBottom + 16.0);
-	self.notchTapView.hidden = self.isExpanded;
-
-	UIView *contentView = self.rootViewController.view;
-	self.debugOutline.frame = contentView.bounds;
-	CGRect safeAreaRect = UIEdgeInsetsInsetRect(contentView.bounds, self.safeAreaInsets);
-	self.debugOutline.path = [UIBezierPath bezierPathWithRect:safeAreaRect].CGPath;
-}
-
-- (void)safeAreaInsetsDidChange {
-	[super safeAreaInsetsDidChange];
-	[self setNeedsLayout];
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
@@ -124,19 +94,7 @@ static NSDate *gSyzygyInstallDate;
 		return self.pillView;
 	}
 
-	if (!self.notchTapView.hidden) {
-		CGPoint notchPoint = [self.notchTapView convertPoint:point fromView:self];
-		if ([self.notchTapView pointInside:notchPoint withEvent:event]) {
-			return self.notchTapView;
-		}
-	}
-
 	return nil;
-}
-
-- (void)applyPreferences {
-	self.debugOutline.hidden = !gSyzygyDebugOutline;
-	[self setNeedsLayout];
 }
 
 - (void)handleTap:(UITapGestureRecognizer *)gesture {
@@ -145,6 +103,16 @@ static NSDate *gSyzygyInstallDate;
 	}
 
 	self.expanded = !self.isExpanded;
+	[self updateExpandedState];
+	if (self.isExpanded) {
+		[self startCollapseTimer];
+	}
+}
+
+- (void)updateExpandedState {
+	[self.collapseTimer invalidate];
+	self.collapseTimer = nil;
+
 	if (self.isExpanded) {
 		self.statusLabel.hidden = NO;
 		[self updateUptime];
@@ -169,6 +137,23 @@ static NSDate *gSyzygyInstallDate;
 			self.statusLabel.hidden = YES;
 		}
 	}];
+}
+
+- (void)startCollapseTimer {
+	[self.collapseTimer invalidate];
+	__weak typeof(self) weakSelf = self;
+	self.collapseTimer = [NSTimer scheduledTimerWithTimeInterval:12.0 repeats:NO block:^(NSTimer *timer) {
+		[weakSelf collapseAfterTimeout];
+	}];
+}
+
+- (void)collapseAfterTimeout {
+	self.collapseTimer = nil;
+	if (!self.isExpanded) {
+		return;
+	}
+	self.expanded = NO;
+	[self updateExpandedState];
 }
 
 - (void)handleLongPress:(UILongPressGestureRecognizer *)gesture {
@@ -202,12 +187,14 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.6 · up %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.7 · island alive %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
 	[self.uptimeTimer invalidate];
 	self.uptimeTimer = nil;
+	[self.collapseTimer invalidate];
+	self.collapseTimer = nil;
 	[self.pillView.layer removeAllAnimations];
 	self.hidden = YES;
 }
@@ -247,11 +234,8 @@ static CGFloat SyzygyCGFloatPreference(CFStringRef key, CGFloat defaultValue, CG
 static void SyzygyReloadPreferences(void) {
 	CFPreferencesAppSynchronize(kSyzygyPreferencesDomain);
 	gSyzygyEnabled = SyzygyBooleanPreference(CFSTR("Enabled"), YES);
-	gSyzygyDebugOutline = SyzygyBooleanPreference(CFSTR("DebugOutline"), YES);
-	gSyzygyNotchBottom = SyzygyCGFloatPreference(CFSTR("NotchBottom"), 8.0, 0.0, 38.0);
-	gSyzygyIslandWidth = SyzygyCGFloatPreference(CFSTR("IslandWidth"), 209.0, 180.0, 280.0);
-	gSyzygyIslandHeight = SyzygyCGFloatPreference(CFSTR("IslandHeight"), 160.0, 40.0, 160.0);
-	[gSyzygyOverlayWindow applyPreferences];
+	gSyzygyCollapsedHeight = SyzygyCGFloatPreference(CFSTR("CollapsedHeight"), 45.0, 0.0, 80.0);
+	gSyzygyExpandedHeight = SyzygyCGFloatPreference(CFSTR("ExpandedHeight"), 160.0, 60.0, 220.0);
 	[gSyzygyOverlayWindow setNeedsLayout];
 	[gSyzygyOverlayWindow layoutIfNeeded];
 }
@@ -286,7 +270,7 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.1.6; debug outline %@", gSyzygyDebugOutline ? @"enabled" : @"disabled");
+	NSLog(@"[Syzygy] installed version 0.1.7");
 }
 
 @interface SyzygyRuntime : NSObject

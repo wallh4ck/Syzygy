@@ -6,7 +6,7 @@
     <sub>An open answer to closed island tweaks — built in the open, measured honestly.</sub>
   </p>
 
-  <img src="https://img.shields.io/badge/RELEASE-0.1.0--debug-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 0.1.0+debug" />
+  <img src="https://img.shields.io/badge/RELEASE-0.1.7-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 0.1.7" />
   <img src="https://img.shields.io/badge/PLATFORM-ROOTLESS_iOS-0d1117?style=for-the-badge&logo=apple&logoColor=79c0ff&labelColor=161b22" alt="Rootless iOS" />
   <img src="https://img.shields.io/badge/ARCH-arm64%20%2B%20arm64e-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="arm64 and arm64e" />
 
@@ -14,7 +14,7 @@
 
   <a href="#why-syzygy"><strong>Why Syzygy</strong></a>
   &nbsp;·&nbsp;
-  <a href="#v010debug"><strong>MVP status</strong></a>
+  <a href="#v017"><strong>Current status</strong></a>
   &nbsp;·&nbsp;
   <a href="#roadmap"><strong>Roadmap</strong></a>
   &nbsp;·&nbsp;
@@ -29,28 +29,27 @@
 
 **Syzygy** is an open-source Dynamic Island for notched, rootless-jailbroken iPhones. A single pill lives over your notch and grows into a live card — powered by an overlay that stays **hosted in SpringBoard**, with zero injection into app processes.
 
-> **Status: early development.** v0.1.0+debug is an internal MVP that proves the overlay geometry on notched devices. Live content lands next — see the roadmap below.
+> **Status: early development.** v0.1.7 introduces simplified, pinned-top island geometry. Live content lands next — see the roadmap below.
 
 ## Why Syzygy
 
 Closed island ports ship with rendering artifacts, tweak conflicts, and fixes that take months. Syzygy is built in the open from day one:
 
 - **Isolated rendering** — one overlay window in SpringBoard, touch pass-through everywhere outside the pill. No foreign view hierarchies, no artifact classes of bugs.
-- **Fail-safe by design** — a crash unloads the tweak with a log instead of taking SpringBoard down with it.
 - **Public issue tracker** — bugs are closed in days, not "report it on Twitter".
 - **Honest measurements** — power and performance claims ship with data from [Pulse](https://github.com/wallh4ck/Pulse), not vibes.
 
-## v0.1.0+debug
+## v0.1.7
 
 | Feature | Details |
 | :--- | :--- |
-| **Notch-centered pill** | 160×33pt black pill, geometry derived from `safeAreaInsets`, safe on every notched device |
-| **Touch pass-through** | `hitTest` returns the pill or `nil` — the rest of the screen stays fully interactive |
-| **Breathing idle** | Subtle 2.4s scale animation as a liveness indicator |
-| **Tap to expand** | Spring-damped card (240×60pt) with version and live uptime, ticking every second |
+| **Pinned-top island** | Black island fixed at 209pt wide, pinned to `y=0`, with 12pt rounding only on the bottom corners |
+| **Grow-down expansion** | Tap toggles collapsed ↔ expanded with spring animation; the island grows only downward and automatically collapses after 12 seconds |
+| **Touch pass-through** | `hitTest` returns the pill or `nil` — only the island receives touches and the rest of the screen stays fully interactive |
+| **Adjustable heights** | Live `debug | Collapsed Height` (0–80pt, default 45) and `debug | Expanded Height` (60–220pt, default 160) sliders |
 | **Long press** | Heartbeat burst + light haptic feedback |
-| **Debug outline** | Dashed safe-area frame for alignment work, toggleable live |
-| **Live settings** | `com.astro.syzygy/ReloadPrefs` Darwin sync — every switch applies without a respring |
+| **Island lifetime** | Expanded label shows version and `island alive Ns`, ticking every second |
+| **Live settings** | `com.astro.syzygy/ReloadPrefs` Darwin sync — settings apply without a respring |
 
 ## Roadmap
 
@@ -80,7 +79,7 @@ make clean package FINALPACKAGE=1
 The package is written to:
 
 ```text
-packages/com.astro.syzygy_0.1.0+debug_iphoneos-arm64.deb
+packages/com.astro.syzygy_0.1.7_iphoneos-arm64.deb
 ```
 
 <details>
@@ -93,7 +92,7 @@ syzygy/
 ├── Makefile                    # Theos tweak and subprojects
 ├── control                     # Package metadata
 ├── Syzygy.plist                # SpringBoard-only substrate filter
-├── Tweak.xm                    # Overlay window, pill, gestures, debug outline
+├── Tweak.xm                    # Overlay window, pill, gestures, automatic collapse
 ├── syzygyprefs/                # Settings preference bundle (fat arm64 + arm64e)
 └── LICENSE                     # MIT
 ```
