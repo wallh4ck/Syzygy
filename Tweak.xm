@@ -7,8 +7,9 @@ static char const *kSyzygyReloadNotification = "com.astro.syzygy/ReloadPrefs";
 
 static BOOL gSyzygyEnabled = YES;
 static CGFloat const kSyzygyIslandWidth = 209.0;
-static CGFloat gSyzygyCollapsedHeight = 45.0;
+static CGFloat gSyzygyCollapsedHeight = 30.0;
 static CGFloat gSyzygyExpandedHeight = 160.0;
+static CGFloat gSyzygyCornerRadius = 12.0;
 static NSDate *gSyzygyInstallDate;
 
 @interface SyzygyOverlayWindow : UIWindow
@@ -42,7 +43,7 @@ static NSDate *gSyzygyInstallDate;
 	_pillView.backgroundColor = UIColor.blackColor;
 	_pillView.clipsToBounds = YES;
 	_pillView.layer.anchorPoint = CGPointMake(0.5, 0.0);
-	_pillView.layer.cornerRadius = 12.0;
+	_pillView.layer.cornerRadius = gSyzygyCornerRadius;
 	_pillView.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 	[contentView addSubview:_pillView];
 
@@ -80,7 +81,7 @@ static NSDate *gSyzygyInstallDate;
 	CGSize pillSize = CGSizeMake(kSyzygyIslandWidth, self.isExpanded ? gSyzygyExpandedHeight : gSyzygyCollapsedHeight);
 	self.pillView.bounds = (CGRect){CGPointZero, pillSize};
 	self.pillView.center = CGPointMake(CGRectGetMidX(self.bounds), 0.0);
-	self.pillView.layer.cornerRadius = 12.0;
+	self.pillView.layer.cornerRadius = gSyzygyCornerRadius;
 	self.statusLabel.frame = CGRectInset(self.pillView.bounds, 10.0, 0.0);
 }
 
@@ -187,7 +188,7 @@ static NSDate *gSyzygyInstallDate;
 
 - (void)updateUptime {
 	NSTimeInterval uptime = MAX(0.0, -[gSyzygyInstallDate timeIntervalSinceNow]);
-	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.7 · island alive %llus", (unsigned long long)uptime];
+	self.statusLabel.text = [NSString stringWithFormat:@"Syzygy 0.1.8 · island alive %llus", (unsigned long long)uptime];
 }
 
 - (void)invalidate {
@@ -234,8 +235,9 @@ static CGFloat SyzygyCGFloatPreference(CFStringRef key, CGFloat defaultValue, CG
 static void SyzygyReloadPreferences(void) {
 	CFPreferencesAppSynchronize(kSyzygyPreferencesDomain);
 	gSyzygyEnabled = SyzygyBooleanPreference(CFSTR("Enabled"), YES);
-	gSyzygyCollapsedHeight = SyzygyCGFloatPreference(CFSTR("CollapsedHeight"), 45.0, 0.0, 80.0);
+	gSyzygyCollapsedHeight = SyzygyCGFloatPreference(CFSTR("CollapsedHeight"), 30.0, 0.0, 80.0);
 	gSyzygyExpandedHeight = SyzygyCGFloatPreference(CFSTR("ExpandedHeight"), 160.0, 60.0, 220.0);
+	gSyzygyCornerRadius = SyzygyCGFloatPreference(CFSTR("CornerRadius"), 12.0, 0.0, 30.0);
 	[gSyzygyOverlayWindow setNeedsLayout];
 	[gSyzygyOverlayWindow layoutIfNeeded];
 }
@@ -270,7 +272,7 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.1.7");
+	NSLog(@"[Syzygy] installed version 0.1.8");
 }
 
 @interface SyzygyRuntime : NSObject

@@ -28,7 +28,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>45</real>
+			<real>30</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -63,6 +63,28 @@
 			<real>220</real>
 			<key>step</key>
 			<real>2</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.astro.syzygy/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>12</real>
+			<key>defaults</key>
+			<string>com.astro.syzygy</string>
+			<key>key</key>
+			<string>CornerRadius</string>
+			<key>label</key>
+			<string>debug | Corner Radius</string>
+			<key>min</key>
+			<real>0</real>
+			<key>max</key>
+			<real>30</real>
+			<key>step</key>
+			<real>1</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
