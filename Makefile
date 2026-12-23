@@ -8,6 +8,7 @@ TWEAK_NAME = Syzygy
 Syzygy_FILES = Tweak.xm
 Syzygy_CFLAGS = -fobjc-arc
 Syzygy_FRAMEWORKS = UIKit QuartzCore
+Syzygy_PRIVATE_FRAMEWORKS = MediaRemote
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

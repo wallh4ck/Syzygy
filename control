@@ -1,6 +1,6 @@
 Package: com.astro.syzygy
 Name: Syzygy
-Version: 0.1.10
+Version: 0.2.1
 Architecture: iphoneos-arm64
 Description: Open-source Dynamic Island for notched iPhones.
 Maintainer: wallh4ck

@@ -6,7 +6,7 @@
     <sub>An open answer to closed island tweaks — built in the open, measured honestly.</sub>
   </p>
 
-  <img src="https://img.shields.io/badge/RELEASE-0.1.7-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 0.1.7" />
+  <img src="https://img.shields.io/badge/RELEASE-0.2.0-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="Version 0.2.0" />
   <img src="https://img.shields.io/badge/PLATFORM-ROOTLESS_iOS-0d1117?style=for-the-badge&logo=apple&logoColor=79c0ff&labelColor=161b22" alt="Rootless iOS" />
   <img src="https://img.shields.io/badge/ARCH-arm64%20%2B%20arm64e-0d1117?style=for-the-badge&labelColor=161b22&color=0a2540" alt="arm64 and arm64e" />
 
@@ -14,7 +14,7 @@
 
   <a href="#why-syzygy"><strong>Why Syzygy</strong></a>
   &nbsp;·&nbsp;
-  <a href="#v017"><strong>Current status</strong></a>
+  <a href="#v020"><strong>Current status</strong></a>
   &nbsp;·&nbsp;
   <a href="#roadmap"><strong>Roadmap</strong></a>
   &nbsp;·&nbsp;
@@ -29,7 +29,7 @@
 
 **Syzygy** is an open-source Dynamic Island for notched, rootless-jailbroken iPhones. A single pill lives over your notch and grows into a live card — powered by an overlay that stays **hosted in SpringBoard**, with zero injection into app processes.
 
-> **Status: early development.** v0.1.7 introduces simplified, pinned-top island geometry. Live content lands next — see the roadmap below.
+> **Status: early development.** v0.2.0 adds automatic media-peek and a compact MediaRemote player beneath the notch-safe watermark area.
 
 ## Why Syzygy
 
@@ -39,23 +39,22 @@ Closed island ports ship with rendering artifacts, tweak conflicts, and fixes th
 - **Public issue tracker** — bugs are closed in days, not "report it on Twitter".
 - **Honest measurements** — power and performance claims ship with data from [Pulse](https://github.com/wallh4ck/Pulse), not vibes.
 
-## v0.1.7
+## v0.2.0
 
 | Feature | Details |
 | :--- | :--- |
-| **Pinned-top island** | Black island fixed at 209pt wide, pinned to `y=0`, with 12pt rounding only on the bottom corners |
-| **Grow-down expansion** | Tap toggles collapsed ↔ expanded with spring animation; the island grows only downward and automatically collapses after 12 seconds |
-| **Touch pass-through** | `hitTest` returns the pill or `nil` — only the island receives touches and the rest of the screen stays fully interactive |
-| **Adjustable heights** | Live `debug | Collapsed Height` (0–80pt, default 45) and `debug | Expanded Height` (60–220pt, default 160) sliders |
+| **Pinned-top island** | Black island fixed at 209pt wide, pinned to `y=0`, with 22pt rounding only on the bottom corners |
+| **Media-peek** | Automatically grows to 48pt while music plays: artist, title, remaining time, and a 2px progress hairline below the 30pt notch-occluded area |
+| **Media player** | Tap the notch while playing for a 104pt player with artwork, track metadata, elapsed/duration, progress, and working previous/play-pause/next MediaRemote controls |
+| **Touch pass-through** | Only the island and its controls receive touches; a single tap outside dismisses without consuming the underlying touch, while swipes and scrolls pass through unchanged |
+| **Playback-aware states** | Pause collapses media states after 4 seconds; manual dismissal suppresses automatic peek until a track or playback-state change |
 | **Long press** | Heartbeat burst + light haptic feedback |
-| **Island lifetime** | Expanded label shows version and `island alive Ns`, ticking every second |
-| **Live settings** | `com.astro.syzygy/ReloadPrefs` Darwin sync — settings apply without a respring |
+| **Live settings** | `com.astro.syzygy/ReloadPrefs` Darwin sync applies the Enabled switch without a respring |
 
 ## Roadmap
 
 | Milestone | Scope |
 | :--- | :--- |
-| **v0.2.0** | Now Playing via MediaRemote — track, artwork, play/pause/next/previous |
 | **v0.3.0** | System indicators: timer, battery, hotspot state |
 | **v0.4.0** | Pulse bridge — live FPS, network and thermal readouts inside the island |
 | **v0.5.0** | Banner routing beneath the pill, expand/collapse gestures polish |
@@ -79,7 +78,7 @@ make clean package FINALPACKAGE=1
 The package is written to:
 
 ```text
-packages/com.astro.syzygy_0.1.7_iphoneos-arm64.deb
+packages/com.astro.syzygy_0.2.0_iphoneos-arm64.deb
 ```
 
 <details>
@@ -92,7 +91,7 @@ syzygy/
 ├── Makefile                    # Theos tweak and subprojects
 ├── control                     # Package metadata
 ├── Syzygy.plist                # SpringBoard-only substrate filter
-├── Tweak.xm                    # Overlay window, pill, gestures, automatic collapse
+├── Tweak.xm                    # Overlay, state machine, MediaRemote player, gestures
 ├── syzygyprefs/                # Settings preference bundle (fat arm64 + arm64e)
 └── LICENSE                     # MIT
 ```
