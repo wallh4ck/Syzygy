@@ -29,6 +29,8 @@
 			<string>PSSliderCell</string>
 			<key>default</key>
 			<real>30</real>
+			<key>cellClass</key>
+			<string>SyzygySliderCell</string>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -49,8 +51,10 @@
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
+			<key>cellClass</key>
+			<string>SyzygySliderCell</string>
 			<key>default</key>
-			<real>160</real>
+			<real>70</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
@@ -71,8 +75,10 @@
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
+			<key>cellClass</key>
+			<string>SyzygySliderCell</string>
 			<key>default</key>
-			<real>12</real>
+			<real>22</real>
 			<key>defaults</key>
 			<string>com.astro.syzygy</string>
 			<key>key</key>
