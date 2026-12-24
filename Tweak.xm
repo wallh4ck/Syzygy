@@ -36,7 +36,9 @@ typedef NS_ENUM(NSInteger, SyzygyState) {
 	SyzygyStateCollapsed,
 	SyzygyStateMediaPeek,
 	SyzygyStateMediaPlayer,
-	SyzygyStateExpanded
+	SyzygyStateExpanded,
+	SyzygyStateCharging,
+	SyzygyStateVolume
 };
 
 static UIColor *SyzygyRGBColor(CGFloat red, CGFloat green, CGFloat blue) {
@@ -48,7 +50,25 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	return [NSString stringWithFormat:@"%ld:%02ld", (long)(totalSeconds / 60), (long)(totalSeconds % 60)];
 }
 
-@interface SyzygyOverlayWindow : UIWindow
+@interface SyzygyOverlayViewController : UIViewController
+@end
+
+@implementation SyzygyOverlayViewController
+- (BOOL)shouldAutorotate { return NO; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskPortrait; }
+- (UIInterfaceOrientation)preferredInterfaceOrientationForPresentation { return UIInterfaceOrientationPortrait; }
+@end
+
+@interface NSObject (SyzygyApplicationWorkspace)
++ (id)defaultWorkspace;
+- (BOOL)openApplicationWithBundleID:(NSString *)bundleIdentifier;
++ (id)sharedAVSystemController;
+- (BOOL)getVolume:(float *)volume forCategory:(NSString *)category;
++ (id)sharedVolumeControl;
+- (float)getMediaVolume;
+@end
+
+@interface SyzygyOverlayWindow : UIWindow <UIGestureRecognizerDelegate>
 @property (nonatomic, strong) UIView *pillView;
 @property (nonatomic, strong) UILabel *watermarkLabel;
 @property (nonatomic, strong) UIView *peekView;
@@ -66,11 +86,24 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 @property (nonatomic, strong) UILabel *durationLabel;
 @property (nonatomic, strong) UIView *playerProgressBackground;
 @property (nonatomic, strong) UIView *playerProgressFill;
+@property (nonatomic, strong) UIView *chargingView;
+@property (nonatomic, strong) UIImageView *chargingBoltImageView;
+@property (nonatomic, strong) UILabel *chargingLabel;
+@property (nonatomic, strong) NSTimer *chargingTimer;
+@property (nonatomic, assign) SyzygyState chargingReturnState;
+@property (nonatomic, strong) UIView *volumeView;
+@property (nonatomic, strong) UIImageView *volumeImageView;
+@property (nonatomic, strong) UILabel *volumeLabel;
+@property (nonatomic, strong) UIView *volumeProgressBackground;
+@property (nonatomic, strong) UIView *volumeProgressFill;
+@property (nonatomic, strong) NSTimer *volumeTimer;
+@property (nonatomic, assign) SyzygyState volumeReturnState;
 @property (nonatomic, strong) NSTimer *mediaTimer;
 @property (nonatomic, strong) NSTimer *collapseTimer;
 @property (nonatomic, copy) NSString *artist;
 @property (nonatomic, copy) NSString *trackTitle;
 @property (nonatomic, copy) NSString *trackIdentifier;
+@property (nonatomic, copy) NSString *sourceBundleIdentifier;
 @property (nonatomic, strong) NSDate *infoDate;
 @property (nonatomic, assign) NSTimeInterval duration;
 @property (nonatomic, assign) NSTimeInterval baseElapsed;
@@ -78,6 +111,9 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 @property (nonatomic, assign) BOOL manuallyDismissed;
 @property (nonatomic, assign) SyzygyState state;
 - (void)updateNowPlayingInfo:(NSDictionary *)info playing:(BOOL)playing;
+- (void)performMediaCommand:(MRMediaRemoteCommand)command;
+- (void)showChargingAnimation;
+- (void)showVolume:(float)volume;
 - (void)setState:(SyzygyState)state animated:(BOOL)animated;
 - (void)dismissManually;
 - (void)invalidate;
@@ -95,7 +131,7 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	self.backgroundColor = UIColor.clearColor;
 	self.opaque = NO;
 
-	UIViewController *rootViewController = [[UIViewController alloc] init];
+	UIViewController *rootViewController = [[SyzygyOverlayViewController alloc] init];
 	self.rootViewController = rootViewController;
 	UIView *contentView = rootViewController.view;
 	contentView.backgroundColor = UIColor.clearColor;
@@ -171,7 +207,10 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	_artworkImageView.contentMode = UIViewContentModeScaleAspectFill;
 	_artworkImageView.clipsToBounds = YES;
 	_artworkImageView.layer.cornerRadius = 8.0;
+	_artworkImageView.userInteractionEnabled = YES;
 	[_playerView addSubview:_artworkImageView];
+	UITapGestureRecognizer *artworkTapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleArtworkTap:)];
+	[_artworkImageView addGestureRecognizer:artworkTapGesture];
 
 	_previousButton = [self mediaButtonWithSystemImageNamed:@"backward.fill" pointSize:14.0 tag:MRMediaRemoteCommandPreviousTrack];
 	_playPauseButton = [self mediaButtonWithSystemImageNamed:@"play.fill" pointSize:18.0 tag:MRMediaRemoteCommandTogglePlayPause];
@@ -195,8 +234,63 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	_playerProgressFill.backgroundColor = accentColor;
 	[_playerProgressBackground addSubview:_playerProgressFill];
 
+	_chargingView = [[UIView alloc] initWithFrame:CGRectZero];
+	_chargingView.userInteractionEnabled = NO;
+	_chargingView.hidden = YES;
+	[_pillView addSubview:_chargingView];
+	_chargingBoltImageView = [[UIImageView alloc] initWithFrame:CGRectZero];
+	_chargingBoltImageView.tintColor = SyzygyRGBColor(0x30, 0xd1, 0x58);
+	_chargingBoltImageView.contentMode = UIViewContentModeScaleAspectFit;
+	UIImageSymbolConfiguration *chargingConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:14.0 weight:UIImageSymbolWeightBold];
+	_chargingBoltImageView.image = [UIImage systemImageNamed:@"bolt.fill" withConfiguration:chargingConfiguration];
+	[_chargingView addSubview:_chargingBoltImageView];
+	_chargingLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+	_chargingLabel.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightBold];
+	_chargingLabel.textColor = SyzygyRGBColor(0x30, 0xd1, 0x58);
+	[_chargingView addSubview:_chargingLabel];
+
+	_volumeView = [[UIView alloc] initWithFrame:CGRectZero];
+	_volumeView.userInteractionEnabled = NO;
+	_volumeView.hidden = YES;
+	[_pillView addSubview:_volumeView];
+	_volumeImageView = [[UIImageView alloc] initWithFrame:CGRectZero];
+	_volumeImageView.tintColor = UIColor.whiteColor;
+	_volumeImageView.contentMode = UIViewContentModeScaleAspectFit;
+	[_volumeView addSubview:_volumeImageView];
+	_volumeLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+	_volumeLabel.font = [UIFont monospacedDigitSystemFontOfSize:11.0 weight:UIFontWeightSemibold];
+	_volumeLabel.textColor = UIColor.whiteColor;
+	_volumeLabel.textAlignment = NSTextAlignmentRight;
+	[_volumeView addSubview:_volumeLabel];
+	_volumeProgressBackground = [[UIView alloc] initWithFrame:CGRectZero];
+	_volumeProgressBackground.backgroundColor = SyzygyRGBColor(0x28, 0x2e, 0x38);
+	[_volumeView addSubview:_volumeProgressBackground];
+	_volumeProgressFill = [[UIView alloc] initWithFrame:CGRectZero];
+	_volumeProgressFill.backgroundColor = UIColor.whiteColor;
+	[_volumeProgressBackground addSubview:_volumeProgressFill];
+
+	UITapGestureRecognizer *doubleTapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleDoubleTap:)];
+	doubleTapGesture.numberOfTapsRequired = 2;
+	doubleTapGesture.cancelsTouchesInView = NO;
+	doubleTapGesture.delegate = self;
+	[_pillView addGestureRecognizer:doubleTapGesture];
+
 	UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+	tapGesture.cancelsTouchesInView = NO;
+	tapGesture.delegate = self;
 	[_pillView addGestureRecognizer:tapGesture];
+	[tapGesture requireGestureRecognizerToFail:doubleTapGesture];
+
+	UISwipeGestureRecognizer *leftSwipeGesture = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleSwipe:)];
+	leftSwipeGesture.direction = UISwipeGestureRecognizerDirectionLeft;
+	leftSwipeGesture.cancelsTouchesInView = NO;
+	leftSwipeGesture.delegate = self;
+	[_pillView addGestureRecognizer:leftSwipeGesture];
+	UISwipeGestureRecognizer *rightSwipeGesture = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleSwipe:)];
+	rightSwipeGesture.direction = UISwipeGestureRecognizerDirectionRight;
+	rightSwipeGesture.cancelsTouchesInView = NO;
+	rightSwipeGesture.delegate = self;
+	[_pillView addGestureRecognizer:rightSwipeGesture];
 
 	UILongPressGestureRecognizer *longPressGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
 	longPressGesture.minimumPressDuration = 0.5;
@@ -225,12 +319,16 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 - (void)dealloc {
 	[_mediaTimer invalidate];
 	[_collapseTimer invalidate];
+	[_chargingTimer invalidate];
+	[_volumeTimer invalidate];
 }
 
 - (CGFloat)heightForState:(SyzygyState)state {
 	switch (state) {
 		case SyzygyStateMediaPeek: return kMediaPeekHeight;
 		case SyzygyStateMediaPlayer: return kMediaPlayerHeight;
+		case SyzygyStateCharging: return kMediaPeekHeight;
+		case SyzygyStateVolume: return kMediaPeekHeight;
 		case SyzygyStateExpanded: return kExpandedHeight;
 		case SyzygyStateCollapsed: return kCollapsedHeight;
 	}
@@ -259,6 +357,17 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	self.elapsedLabel.frame = CGRectMake(13.0, 81.0, 32.0, 11.0);
 	self.durationLabel.frame = CGRectMake(164.0, 81.0, 32.0, 11.0);
 	self.playerProgressBackground.frame = CGRectMake(50.0, 85.5, 109.0, 2.0);
+	self.chargingView.frame = self.pillView.bounds;
+	[self.chargingLabel sizeToFit];
+	CGFloat chargingLabelWidth = self.chargingLabel.bounds.size.width;
+	CGFloat chargingContentWidth = 15.0 + 4.0 + chargingLabelWidth;
+	CGFloat chargingContentX = floor((kSyzygyIslandWidth - chargingContentWidth) / 2.0);
+	self.chargingBoltImageView.frame = CGRectMake(chargingContentX, 32.0, 15.0, 14.0);
+	self.chargingLabel.frame = CGRectMake(chargingContentX + 19.0, 31.0, chargingLabelWidth, 16.0);
+	self.volumeView.frame = self.pillView.bounds;
+	self.volumeImageView.frame = CGRectMake(13.0, 32.0, 15.0, 14.0);
+	self.volumeLabel.frame = CGRectMake(155.0, 31.0, 41.0, 16.0);
+	self.volumeProgressBackground.frame = CGRectMake(35.0, 38.0, 114.0, 3.0);
 	[self updateMediaTime];
 }
 
@@ -279,6 +388,8 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	_state = state;
 	self.peekView.hidden = state != SyzygyStateMediaPeek;
 	self.playerView.hidden = state != SyzygyStateMediaPlayer;
+	self.chargingView.hidden = state != SyzygyStateCharging;
+	self.volumeView.hidden = state != SyzygyStateVolume;
 
 	if (state == SyzygyStateMediaPeek || state == SyzygyStateMediaPlayer) {
 		[self startMediaTimer];
@@ -297,8 +408,36 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 		animations();
 	}
 
-	NSArray<NSString *> *stateNames = @[@"collapsed", @"media-peek", @"media-player", @"expanded"];
+	NSArray<NSString *> *stateNames = @[@"collapsed", @"media-peek", @"media-player", @"expanded", @"charging", @"volume"];
 	SyzygyMediaEventLog([NSString stringWithFormat:@"[Syzygy] state=%@", stateNames[state]]);
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
+	if ([touch.view isKindOfClass:UIControl.class]) return NO;
+	if (self.state == SyzygyStateMediaPlayer && [touch.view isDescendantOfView:self.artworkImageView]) return NO;
+	return YES;
+}
+
+- (void)handleDoubleTap:(UITapGestureRecognizer *)gesture {
+	if (gesture.state != UIGestureRecognizerStateEnded) return;
+	if (self.state == SyzygyStateMediaPeek || self.state == SyzygyStateMediaPlayer) {
+		[self performMediaCommand:MRMediaRemoteCommandTogglePlayPause];
+	}
+}
+
+- (void)handleSwipe:(UISwipeGestureRecognizer *)gesture {
+	if (gesture.state != UIGestureRecognizerStateEnded) return;
+	if (self.state != SyzygyStateMediaPeek && self.state != SyzygyStateMediaPlayer) return;
+	MRMediaRemoteCommand command = gesture.direction == UISwipeGestureRecognizerDirectionLeft ? MRMediaRemoteCommandNextTrack : MRMediaRemoteCommandPreviousTrack;
+	[self performMediaCommand:command];
+}
+
+- (void)handleArtworkTap:(UITapGestureRecognizer *)gesture {
+	if (gesture.state != UIGestureRecognizerStateEnded || !self.sourceBundleIdentifier.length) return;
+	Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+	id workspace = [workspaceClass respondsToSelector:@selector(defaultWorkspace)] ? [workspaceClass defaultWorkspace] : nil;
+	BOOL opened = [workspace openApplicationWithBundleID:self.sourceBundleIdentifier];
+	SyzygyMediaEventLog([NSString stringWithFormat:@"[Syzygy] open source=%@ opened=%d", self.sourceBundleIdentifier, opened]);
 }
 
 - (void)handleTap:(UITapGestureRecognizer *)gesture {
@@ -314,9 +453,6 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 		[self.collapseTimer invalidate];
 		self.collapseTimer = nil;
 		[self setState:SyzygyStateMediaPlayer animated:YES];
-	} else if (self.state == SyzygyStateCollapsed) {
-		[self setState:SyzygyStateExpanded animated:YES];
-		[self scheduleCollapseAfter:12.0];
 	}
 }
 
@@ -389,8 +525,10 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	NSNumber *elapsed = info[(__bridge NSString *)kMRMediaRemoteNowPlayingInfoElapsedTime];
 	NSString *uniqueIdentifier = [info[(__bridge NSString *)kMRMediaRemoteNowPlayingInfoUniqueIdentifier] description];
 	NSString *trackIdentifier = uniqueIdentifier.length ? uniqueIdentifier : [NSString stringWithFormat:@"%@|%@|%.3f", artist ?: @"", title ?: @"", duration.doubleValue];
+	NSString *sourceBundleIdentifier = [info[@"kMRMediaRemoteNowPlayingInfoClientBundleIdentifier"] description];
 	if (!info.count) {
 		trackIdentifier = nil;
+		sourceBundleIdentifier = nil;
 	}
 	BOOL trackChanged = !((self.trackIdentifier == trackIdentifier) || [self.trackIdentifier isEqualToString:trackIdentifier]);
 
@@ -398,6 +536,7 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	self.artist = artist;
 	self.trackTitle = title;
 	self.trackIdentifier = trackIdentifier;
+	self.sourceBundleIdentifier = sourceBundleIdentifier;
 	self.duration = MAX(0.0, duration.doubleValue);
 	self.baseElapsed = MAX(0.0, elapsed.doubleValue);
 	self.infoDate = [NSDate date];
@@ -414,13 +553,65 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	if (playing) {
 		[self.collapseTimer invalidate];
 		self.collapseTimer = nil;
-		if (self.state != SyzygyStateMediaPlayer && !self.manuallyDismissed) {
+		if (self.state != SyzygyStateMediaPlayer && self.state != SyzygyStateCharging && self.state != SyzygyStateVolume && !self.manuallyDismissed) {
 			[self setState:SyzygyStateMediaPeek animated:YES];
 		}
 	} else if (self.state == SyzygyStateMediaPeek || self.state == SyzygyStateMediaPlayer) {
 		[self scheduleCollapseAfter:4.0];
 	}
 	[self updateMediaTime];
+}
+
+- (void)showChargingAnimation {
+	if (self.state == SyzygyStateCharging || self.state == SyzygyStateVolume) return;
+	[self.chargingTimer invalidate];
+	self.chargingReturnState = self.state;
+	float batteryLevel = UIDevice.currentDevice.batteryLevel;
+	self.chargingLabel.text = batteryLevel >= 0.0 ? [NSString stringWithFormat:@"%ld%%", (long)round(batteryLevel * 100.0)] : @"--%";
+	[self setState:SyzygyStateCharging animated:YES];
+	self.chargingBoltImageView.transform = CGAffineTransformMakeScale(0.65, 0.65);
+	self.chargingBoltImageView.alpha = 0.25;
+	[UIView animateWithDuration:0.28 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+		self.chargingBoltImageView.transform = CGAffineTransformIdentity;
+		self.chargingBoltImageView.alpha = 1.0;
+	} completion:nil];
+	__weak typeof(self) weakSelf = self;
+	self.chargingTimer = [NSTimer scheduledTimerWithTimeInterval:2.5 repeats:NO block:^(NSTimer *timer) {
+		weakSelf.chargingTimer = nil;
+		SyzygyState returnState = weakSelf.chargingReturnState;
+		if (weakSelf.isPlaying && returnState != SyzygyStateMediaPlayer && returnState != SyzygyStateMediaPeek) returnState = SyzygyStateMediaPeek;
+		if (!weakSelf.isPlaying && (returnState == SyzygyStateMediaPlayer || returnState == SyzygyStateMediaPeek)) returnState = SyzygyStateCollapsed;
+		[weakSelf setState:returnState animated:YES];
+	}];
+	SyzygyMediaEventLog([NSString stringWithFormat:@"[Syzygy] charging animation level=%@", self.chargingLabel.text]);
+}
+
+- (void)showVolume:(float)volume {
+	volume = MIN(1.0, MAX(0.0, volume));
+	if (self.state == SyzygyStateCharging) {
+		[self.chargingTimer invalidate];
+		self.chargingTimer = nil;
+		self.volumeReturnState = self.chargingReturnState;
+	} else if (self.state != SyzygyStateVolume) {
+		self.volumeReturnState = self.state;
+	}
+	NSString *symbol = volume <= 0.001 ? @"speaker.slash.fill" : (volume < 0.5 ? @"speaker.wave.1.fill" : @"speaker.wave.2.fill");
+	UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightSemibold];
+	self.volumeImageView.image = [UIImage systemImageNamed:symbol withConfiguration:configuration];
+	self.volumeLabel.text = [NSString stringWithFormat:@"%ld%%", (long)round(volume * 100.0)];
+	[self setState:SyzygyStateVolume animated:self.state != SyzygyStateVolume];
+	[UIView animateWithDuration:0.15 animations:^{
+		self.volumeProgressFill.frame = CGRectMake(0.0, 0.0, self.volumeProgressBackground.bounds.size.width * volume, 3.0);
+	}];
+	[self.volumeTimer invalidate];
+	__weak typeof(self) weakSelf = self;
+	self.volumeTimer = [NSTimer scheduledTimerWithTimeInterval:1.5 repeats:NO block:^(NSTimer *timer) {
+		weakSelf.volumeTimer = nil;
+		SyzygyState returnState = weakSelf.volumeReturnState;
+		if (weakSelf.isPlaying && returnState != SyzygyStateMediaPlayer && returnState != SyzygyStateMediaPeek) returnState = SyzygyStateMediaPeek;
+		if (!weakSelf.isPlaying && (returnState == SyzygyStateMediaPlayer || returnState == SyzygyStateMediaPeek)) returnState = SyzygyStateCollapsed;
+		[weakSelf setState:returnState animated:YES];
+	}];
 }
 
 - (void)scheduleCollapseAfter:(NSTimeInterval)delay {
@@ -451,8 +642,16 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 }
 
 - (void)sendMediaCommand:(UIButton *)button {
-	MRMediaRemoteCommand command = (MRMediaRemoteCommand)button.tag;
+	[self performMediaCommand:(MRMediaRemoteCommand)button.tag];
+}
+
+- (void)performMediaCommand:(MRMediaRemoteCommand)command {
 	Boolean sent = MRMediaRemoteSendCommand(command, nil);
+	if (sent) {
+		UIImpactFeedbackGenerator *feedbackGenerator = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+		[feedbackGenerator prepare];
+		[feedbackGenerator impactOccurred];
+	}
 	SyzygyMediaEventLog([NSString stringWithFormat:@"[Syzygy] media command=%ld sent=%d", (long)command, sent]);
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 		SyzygyRefreshNowPlaying();
@@ -464,6 +663,10 @@ static NSString *SyzygyTimeString(NSTimeInterval seconds) {
 	self.mediaTimer = nil;
 	[self.collapseTimer invalidate];
 	self.collapseTimer = nil;
+	[self.chargingTimer invalidate];
+	self.chargingTimer = nil;
+	[self.volumeTimer invalidate];
+	self.volumeTimer = nil;
 	[self.pillView.layer removeAllAnimations];
 	self.hidden = YES;
 }
@@ -553,9 +756,11 @@ static void SyzygyUpdateOverlay(void) {
 		}
 		gSyzygyOverlayWindow.windowScene = fallbackScene;
 	}
-	NSLog(@"[Syzygy] installed version 0.2.1");
+	NSLog(@"[Syzygy] installed version 0.3.0-beta");
 	SyzygyRefreshNowPlaying();
 }
+
+static BOOL gSyzygyPowerConnected;
 
 @interface SyzygyRuntime : NSObject
 + (void)bootstrap;
@@ -574,6 +779,14 @@ static void SyzygyUpdateOverlay(void) {
 	SyzygyReloadPreferences();
 	SyzygyUpdateOverlay();
 
+	static dispatch_once_t batteryOnceToken;
+	dispatch_once(&batteryOnceToken, ^{
+		UIDevice.currentDevice.batteryMonitoringEnabled = YES;
+		UIDeviceBatteryState batteryState = UIDevice.currentDevice.batteryState;
+		gSyzygyPowerConnected = batteryState == UIDeviceBatteryStateCharging || batteryState == UIDeviceBatteryStateFull;
+		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(syzygy_batteryStateChanged:) name:UIDeviceBatteryStateDidChangeNotification object:nil];
+	});
+
 	static dispatch_once_t mediaOnceToken;
 	dispatch_once(&mediaOnceToken, ^{
 		MRMediaRemoteRegisterForNowPlayingNotifications(dispatch_get_main_queue());
@@ -585,7 +798,43 @@ static void SyzygyUpdateOverlay(void) {
 	SyzygyRefreshNowPlaying();
 }
 
++ (void)syzygy_batteryStateChanged:(NSNotification *)notification {
+	UIDeviceBatteryState batteryState = UIDevice.currentDevice.batteryState;
+	BOOL powerConnected = batteryState == UIDeviceBatteryStateCharging || batteryState == UIDeviceBatteryStateFull;
+	BOOL justConnected = powerConnected && !gSyzygyPowerConnected;
+	gSyzygyPowerConnected = powerConnected;
+	if (justConnected) [gSyzygyOverlayWindow showChargingAnimation];
+}
+
 @end
+
+static void SyzygyUpdateVolumeFromSystem(void) {
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		float volume = -1.0;
+		Class volumeControlClass = NSClassFromString(@"VolumeControl");
+		id volumeControl = [volumeControlClass respondsToSelector:@selector(sharedVolumeControl)] ? [volumeControlClass sharedVolumeControl] : nil;
+		if ([volumeControl respondsToSelector:@selector(getMediaVolume)]) volume = [volumeControl getMediaVolume];
+		if (volume < 0.0) {
+			Class controllerClass = NSClassFromString(@"AVSystemController");
+			id controller = [controllerClass respondsToSelector:@selector(sharedAVSystemController)] ? [controllerClass sharedAVSystemController] : nil;
+			[controller getVolume:&volume forCategory:@"Audio/Video"];
+		}
+		SyzygyMediaEventLog([NSString stringWithFormat:@"[Syzygy] hardware volume=%.3f", volume]);
+		if (volume >= 0.0) [gSyzygyOverlayWindow showVolume:volume];
+	});
+}
+
+%hook SBVolumeControl
+- (void)increaseVolume {
+	%orig;
+	SyzygyUpdateVolumeFromSystem();
+}
+
+- (void)decreaseVolume {
+	%orig;
+	SyzygyUpdateVolumeFromSystem();
+}
+%end
 
 static __unsafe_unretained UITouch *gSyzygyTrackedTouch;
 static CGPoint gSyzygyTouchStartPoint;
